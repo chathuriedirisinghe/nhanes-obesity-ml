@@ -1,205 +1,204 @@
-# NHANES Obesity Prediction with Machine Learning
+# Can we predict obesity from age, sex, race, education and income?
 
-## Question
+A beginner machine learning project using U.S. health survey data.
 
-Can demographic and socioeconomic characteristics predict whether a U.S. adult has obesity (BMI ≥ 30)?
-How does a simple baseline model (logistic regression) compare with a machine learning model (random forest),
-and which factors matter most? In particular, is family income among them?
+## The question
 
-## Data
+If we only know a person's **age, sex, race/ethnicity, education and income**,
+can a computer model guess whether they have **obesity** (a BMI of 30 or more)?
 
-- **Source:** CDC National Health and Nutrition Examination Survey (NHANES), cycle **August 2021–August 2023**.
-- **Files** (CDC SAS transport format), placed in `data/raw/` (not committed to Git):
-  - `DEMO_L.xpt`: Demographic Variables and Sample Weights ([codebook](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/DEMO_L.htm))
-  - `BMX_L.xpt`: Body Measures ([codebook](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/BMX_L.htm))
-- **Variables** (all checked against the 2021–2023 codebooks):
+We also ask: **which of these factors matter most?** Is income one of them?
 
-| Variable | Meaning | Notes from the codebook |
-|---|---|---|
-| `SEQN` | Participant ID | Used to merge the two files |
-| `BMXBMI` | Body mass index (kg/m²) | Target: `obese = 1` if `BMXBMI >= 30` |
-| `RIDAGEYR` | Age in years at screening | Top-coded: 80 = "80 or older" |
-| `RIAGENDR` | Sex | 1 Male, 2 Female |
-| `RIDRETH3` | Race/Hispanic origin with NH Asian | 1 Mexican American, 2 Other Hispanic, 3 NH White, 4 NH Black, 6 NH Asian, 7 Other/Multiracial (code 5 not used) |
-| `DMDEDUC2` | Education, adults 20+ | 1 <9th grade … 5 College graduate+; 7 Refused, 9 Don't know → set to missing |
-| `INDFMPIR` | Family income-to-poverty ratio | Top-coded: 5.00 = "5.00 or more" |
+## The data
 
-## Steps
+- **Source:** NHANES (National Health and Nutrition Examination Survey), run by the CDC.
+- **Years:** August 2021 to August 2023.
+- **Files** (download them from the CDC website and put them in `data/raw/`):
+  - `DEMO_L.xpt`: age, sex, race, education, income ([what the columns mean](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/DEMO_L.htm))
+  - `BMX_L.xpt`: body measurements, including BMI ([what the columns mean](https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/BMX_L.htm))
 
-All code is in [`notebooks/obesity_ml.ipynb`](notebooks/obesity_ml.ipynb). `random_state=42` is used everywhere.
+**Columns used:**
 
-1. **Load and merge.** `DEMO_L` has 11,933 participants and `BMX_L` has 8,860. An inner merge on `SEQN` gives 8,860 rows.
-   The 3,073 participants only in `DEMO_L` were interviewed but not examined.
-2. **Clean.**
+| Column | What it is |
+|---|---|
+| `SEQN` | Person ID number (used to join the two files) |
+| `BMXBMI` | BMI. We call someone "obese" if this is 30 or more. |
+| `RIDAGEYR` | Age in years (everyone 80 or older is recorded as 80) |
+| `RIAGENDR` | Sex |
+| `RIDRETH3` | Race/ethnicity |
+| `DMDEDUC2` | Education level (adults 20 and older) |
+| `INDFMPIR` | Family income compared with the poverty line (1 = at the poverty line; values of 5 or more are recorded as 5) |
 
-   | Step | Rows dropped | Rows left |
-   |---|---|---|
-   | Merged | — | 8,860 |
-   | Keep age ≥ 20 | 2,796 | 6,064 |
-   | Missing BMI | 94 | 5,970 |
-   | Missing age / sex / race | 0 | 5,970 |
-   | Missing education (incl. 4 "Don't know" recoded) | 3 | 5,967 |
-   | Missing income-to-poverty ratio | 775 | **5,192** |
+## What we did
 
-   41.3% of the 5,192 adults are obese (2,143 of 5,192). Sex, race/ethnicity and education are one-hot encoded.
-   The cleaned data are saved to `data/processed/nhanes_2021_2023_adults_clean.csv`.
-3. **Split.** 80% training (4,153) and 20% test (1,039), stratified on `obese`. Both sets are 41.3% obese.
-4. **Baseline model.** Logistic regression in a scikit-learn `Pipeline`:
-   - age and income-to-poverty ratio are standardized;
-   - the category columns pass through, with one reference category per variable dropped (Male, Non-Hispanic White, College graduate or above);
-   - scikit-learn defaults (L2 penalty, `C=1.0`).
-5. **Machine learning model.** Random forest with scikit-learn defaults (100 trees), using all 15 predictor columns.
-6. **Validate.** Test-set metrics, using a 0.5 probability threshold for class predictions.
-   Also 5-fold stratified cross-validation of ROC AUC on the training set.
-7. **Interpret.**
-   - Random forest: permutation importance on the test set, per column and grouped by original variable.
-   - Logistic regression: odds ratios.
-   - A descriptive check of obesity rate by age band and income band (training set).
+All the code is in [`notebooks/obesity_ml.ipynb`](notebooks/obesity_ml.ipynb).
+
+**1. Load and combine the files.** We joined the two files using each person's ID number. That gave 8,860 people.
+
+**2. Clean the data.**
+- Kept adults aged 20 and older: 6,064 people.
+- Removed people with missing information:
+
+  | Missing | People removed |
+  |---|---|
+  | BMI | 94 |
+  | Education (including 4 "Don't know" answers) | 3 |
+  | Income | 775 |
+
+- **Final group: 5,192 adults.** Of these, **41.3% have obesity**.
+
+**3. Split the data.**
+- **Training set:** 80% of people (4,153). The models learn from them.
+- **Test set:** 20% (1,039). Kept hidden until the end, to test the models fairly on people they have never seen.
+
+**4. Simple model: logistic regression.** The standard statistics model for a yes/no outcome.
+
+**5. Machine learning model: random forest.** Builds 100 decision trees and averages their answers.
+A decision tree is a set of yes/no questions, like "Is age under 45?".
+
+**6. Checked how good each model is,** on the test set and with **cross-validation**:
+the training data is split into 5 parts, and each part takes a turn as a mini test set.
+
+**7. Looked at which factors matter most.**
 
 ## Results
 
-### Model comparison
+### How good are the models?
 
-| Model | Accuracy | Precision | Recall | F1 | ROC AUC (test) | CV ROC AUC (train, mean ± SD) |
+| Model | Accuracy | Precision | Recall | F1 | ROC AUC (test set) | ROC AUC (cross-validation) |
 |---|---|---|---|---|---|---|
 | Logistic regression | 0.565 | 0.434 | 0.177 | 0.252 | 0.564 | 0.609 ± 0.018 |
 | Random forest | 0.597 | 0.514 | 0.441 | 0.474 | 0.591 | 0.552 ± 0.023 |
 
-Always predicting "not obese" would give a test accuracy of 0.587.
+**What these mean:**
+- **Accuracy:** how many people the model got right, out of everyone.
+- **Precision:** when the model says "obese", how often it is right.
+- **Recall:** out of the people who really are obese, how many the model found.
+- **F1:** one number that combines precision and recall.
+- **ROC AUC:** how well the model ranks people from least to most likely to be obese.
+  **0.5 is a coin flip, 1.0 is perfect.**
 
 ![ROC curves](figures/roc_curves.png)
 
-**Interpretation**
+*The closer a curve is to the top-left corner, the better the model. The dotted line is a coin flip.*
 
-- **Both models are weak.** ROC AUC is between about 0.55 and 0.61, only a little better than chance (0.5).
-  Demographic and socioeconomic variables alone do not separate obese from non-obese adults well.
-- **Cross-validation and the test set disagree on which model is better.**
-  - Cross-validation favours logistic regression in all 5 folds.
-  - The single test set (n = 1,039) favours the random forest.
-  - Given this disagreement and the small differences, neither model is shown to be clearly better.
-- **Logistic regression's accuracy is below the "always not obese" reference.** At the 0.5 threshold it rarely predicts "obese"
-  (recall 0.177). Because of this, ROC AUC is the fairer comparison.
+**In short:**
+- **Both models are only a little better than a coin flip** (ROC AUC about 0.55–0.61).
+  Age, sex, race, education and income alone are not enough to predict obesity well.
+- **Neither model is clearly better.** Cross-validation favours logistic regression, but the test set favours the random forest.
+- **Guessing "not obese" for everyone would be right 58.7% of the time.** That is higher than the logistic regression's accuracy,
+  so accuracy alone is not a good way to judge these models.
 
-### Which factors matter most
+### Which factors matter most?
 
-**Random forest, grouped permutation importance:** mean drop in test ROC AUC when a variable is shuffled, over 30 repeats.
+**Random forest:** we shuffled each factor to make it useless and measured how much the model's score (ROC AUC) dropped.
+A bigger drop means the factor matters more.
 
-| Variable | Mean AUC drop | SD |
-|---|---|---|
-| Age | 0.060 | 0.018 |
-| Education | 0.042 | 0.013 |
-| Race/ethnicity | 0.038 | 0.014 |
-| Income-to-poverty ratio | 0.030 | 0.014 |
-| Sex | 0.023 | 0.012 |
+| Factor | Drop in score |
+|---|---|
+| Age | 0.060 |
+| Education | 0.042 |
+| Race/ethnicity | 0.038 |
+| Income | 0.030 |
+| Sex | 0.023 |
 
 ![Permutation importance](figures/rf_permutation_importance.png)
 
-**Logistic regression, odds ratios:** each is relative to the reference group, holding the other predictors fixed.
+**Logistic regression, odds ratios:** an odds ratio above 1 means higher odds of obesity than the comparison group, and below 1 means lower odds.
 
-| Predictor | Odds ratio | Compared with |
+| Group | Odds ratio | Compared with |
 |---|---|---|
-| Some college / AA degree | 1.671 | College graduate+ |
-| High school / GED | 1.609 | College graduate+ |
-| 9–11th grade | 1.551 | College graduate+ |
-| Less than 9th grade | 1.350 | College graduate+ |
+| Some college / associate degree | 1.671 | College graduates |
+| High school / GED | 1.609 | College graduates |
+| 9th–11th grade | 1.551 | College graduates |
+| Less than 9th grade | 1.350 | College graduates |
 | Non-Hispanic Black | 1.441 | Non-Hispanic White |
 | Mexican American | 1.435 | Non-Hispanic White |
 | Other / Multiracial | 1.080 | Non-Hispanic White |
 | Other Hispanic | 0.940 | Non-Hispanic White |
 | Non-Hispanic Asian | 0.236 | Non-Hispanic White |
-| Female | 1.296 | Male |
-| Age | 1.023 per 10 years | — |
-| Income-to-poverty ratio | 0.992 per +1 unit | — |
+| Women | 1.296 | Men |
+| Every 10 years older | 1.023 | — |
+| Every +1 in income ratio | 0.992 | — |
 
-These odds ratios are point estimates only. scikit-learn gives no standard errors, and the L2 penalty shrinks coefficients slightly.
-
-**Obesity rate by age and income** (training set, descriptive):
+**Obesity by age and by income:**
 
 ![Obesity rate by age and income](figures/obesity_rate_by_age_income.png)
 
-| Age band | 20–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70–79 | 80+ |
+| Age | 20–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70–79 | 80+ |
 |---|---|---|---|---|---|---|---|
-| % obese | 31.5 | 42.7 | 43.8 | 48.3 | 40.9 | 41.5 | 30.5 |
+| % with obesity | 31.5 | 42.7 | 43.8 | 48.3 | 40.9 | 41.5 | 30.5 |
 
-| Income-to-poverty ratio | <1.00 | 1.00–1.99 | 2.00–2.99 | 3.00–3.99 | 4.00–4.99 | ≥5.00 |
+| Income ratio | under 1 | 1–1.99 | 2–2.99 | 3–3.99 | 4–4.99 | 5 or more |
 |---|---|---|---|---|---|---|
-| % obese | 46.1 | 43.7 | 44.2 | 42.6 | 37.6 | 35.1 |
+| % with obesity | 46.1 | 43.7 | 44.2 | 42.6 | 37.6 | 35.1 |
 
-**In plain language**
+### What we learned
 
-- **Education and race/ethnicity** matter in both models.
-  - Every education group below college graduate has about 1.35–1.67 times the odds of obesity of college graduates.
-  - Non-Hispanic Asian adults have much lower odds than Non-Hispanic White adults (OR 0.236).
-  - Non-Hispanic Black and Mexican American adults have higher odds (about 1.44).
-- **Sex:** women have higher odds than men (OR 1.30). Sex is the least important variable for the random forest.
-- **Age** is the most important variable for the random forest but has an odds ratio near 1 in the logistic regression.
-  - The descriptive check explains why: obesity rises to a peak at ages 50–59 and then falls (an inverted U).
-  - A model that is linear in age on the log-odds scale averages this to almost no effect. Trees can capture the shape.
-- **Is income among the most important factors?**
-  - **Random forest:** income ranks second per column and fourth when columns are grouped by variable. Its absolute contribution is small (shuffling it lowers AUC by about 0.03).
-  - **Unadjusted:** obesity falls steadily with income, from 46.1% (ratio <1) to 35.1% (≥5).
-  - **Logistic regression:** after adjusting for education, race/ethnicity, sex and age, income has essentially no linear association (OR 0.992 per unit).
-  - A likely reason is that income overlaps with education. This was not tested directly.
+- **Education matters.** People without a college degree had about 1.35 to 1.67 times the odds of obesity of college graduates.
+- **Race/ethnicity matters.**
+  - Non-Hispanic Asian adults had much lower odds (about a quarter of the odds of Non-Hispanic White adults).
+  - Non-Hispanic Black and Mexican American adults had higher odds (about 1.44 times).
+- **Women** had somewhat higher odds than men (about 1.3 times).
+- **Age matters, but not in a straight line.** Obesity goes **up until ages 50–59, then down again.**
+  The random forest picked this up. Logistic regression assumes a straight line, so it showed almost no age effect.
+- **Income:**
+  - Obesity is lower at higher incomes: 46.1% below the poverty line, against 35.1% at 5 times the poverty line or more.
+  - The random forest found income useful, but its effect was small.
+  - Logistic regression found almost no income effect once education was included.
+    This may be because income and education are closely linked, but we did not test this.
 
-## How to run
+## How to run it
 
-Requires Python 3 (developed with Python 3.13.1). From the project root:
+You need Python 3. In a terminal, from the project folder:
 
 ```bash
-# 1. Download DEMO_L.xpt and BMX_L.xpt from the CDC NHANES 2021–2023 pages into data/raw/
-# 2. Create an environment and install the packages
+# 1. Download DEMO_L.xpt and BMX_L.xpt from the CDC website into data/raw/
+
+# 2. Create a Python environment and install the packages
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-# 3. Run the notebook top to bottom (or open it in Jupyter and choose "Run All")
+
+# 3. Run the whole notebook
 cd notebooks
 jupyter nbconvert --to notebook --execute --inplace obesity_ml.ipynb
 ```
 
-Versions used: pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1, matplotlib 3.11.2.
+Or open `notebooks/obesity_ml.ipynb` in Jupyter and click **Run All**.
 
-Outputs:
-- `data/processed/nhanes_2021_2023_adults_clean.csv`
-- `figures/roc_curves.png`
-- `figures/rf_permutation_importance.png`
-- `figures/obesity_rate_by_age_income.png`
+This creates the clean data in `data/processed/` and the charts in `figures/`.
 
-## Project structure
+## Limitations (what this project can't tell us)
+
+- **The results describe these survey participants, not all U.S. adults.**
+  NHANES has special "survey weights" for getting national estimates. We did not use them.
+- **The results show links, not causes.** For example, we can't say that education *causes* lower obesity.
+  The data also come from a single survey period (2021–2023).
+- **We only used age, sex, race, education and income.**
+  Diet, exercise, health conditions and many other things that affect obesity were not included.
+- **775 people were removed because their income was missing.**
+  - They had a similar obesity rate to the people we kept (40.3% vs 41.3%).
+  - But fewer of them were Non-Hispanic White (49.5% vs 60.5%) or college graduates (28.4% vs 36.6%).
+- **Ages over 80 and income ratios over 5 are capped** by the CDC, so we can't see differences above those values.
+- **We used the models' default settings** and did not try to improve them.
+- **The test set is fairly small (1,039 people)**, so the scores could shift a bit with a different split.
+
+## Ideas for next steps
+
+- Use the NHANES survey weights to get results for all U.S. adults.
+- Let the logistic regression model age as a curve, not a straight line.
+- Try different random forest settings to see if it improves.
+- Keep the people with missing income (for example, by filling in a typical value) and see if the results change.
+
+## Folders
 
 ```
 nhanes-obesity-ml/
-├── data/raw/              # original .xpt files (not committed)
-├── data/processed/        # cleaned dataset
+├── data/raw/              # original CDC files (not uploaded)
+├── data/processed/        # clean data made by the notebook (not uploaded)
 ├── notebooks/obesity_ml.ipynb
 ├── figures/
 ├── requirements.txt
-├── .gitignore
 └── README.md
 ```
-
-## Limitations
-
-- **No survey weights or survey design.** NHANES is a complex, multistage probability sample. This analysis does not use
-  the survey weights, strata or clusters, so the results describe **this sample**, not the U.S. adult population.
-  The percentages and odds ratios above are not national estimates.
-- **One survey cycle; associations, not causes.** The data are cross-sectional (2021–2023 only). None of the factors can be said to cause obesity.
-- **Only demographic and socioeconomic predictors.** Diet, physical activity, health conditions, medications and
-  other relevant factors are not included. This limits how well any model can predict obesity.
-- **Complete-case analysis.** 775 adults (13% of those otherwise eligible) were excluded for a missing income-to-poverty ratio.
-  - The CDC codebook notes the ratio is not computed when income data are missing or only a "<$20,000 / ≥$20,000" answer was given, so missingness is probably not random.
-  - Excluded adults had a similar obesity rate (40.3% vs 41.3%), age and sex mix.
-  - They were less often Non-Hispanic White (49.5% vs 60.5%) and less often college graduates (28.4% vs 36.6%), so the analysis sample is somewhat tilted toward those groups.
-- **Top-coding.** Age is top-coded at 80 and the income-to-poverty ratio at 5.00, so differences above those values are not visible.
-- **Default model settings.** Neither model was tuned.
-  - The random forest's fully grown trees likely overfit; its CV AUC is lower than the logistic regression's.
-  - Logistic regression treats age and income as linear on the log-odds scale, which misses the inverted-U pattern with age.
-- **Uncertainty.** The test-set metrics come from one split of 1,039 people and have no confidence intervals.
-  The odds ratios have no standard errors.
-
-## Possible next steps
-
-- Use the NHANES survey weights and design (e.g. a design-based logistic regression) for population-level estimates.
-- Model age non-linearly in the logistic regression (e.g. age bands or splines).
-- Tune the random forest (e.g. `min_samples_leaf`, `max_depth`) with cross-validation on the training set only.
-- Add bootstrap confidence intervals for the test AUCs and odds ratios.
-- Sensitivity analysis keeping adults with missing income (median imputation plus a missing-income indicator, fitted inside the pipeline).
