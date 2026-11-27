@@ -1,6 +1,6 @@
 # Can we predict obesity from age, sex, race, education and income?
 
-A beginner machine learning project using U.S. health survey data.
+A machine learning project using U.S. health survey data.
 
 ## The question
 
