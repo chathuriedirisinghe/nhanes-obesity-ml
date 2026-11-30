@@ -11,8 +11,8 @@ and identifies which factors matter most.
   where 0.5 is chance and 1.0 is perfect.
 - **No clear winner:** cross-validation favoured logistic regression, while the test set favoured the random forest.
 - **Education and race/ethnicity** were consistently linked to obesity in both models.
-- **Age** has a rise-and-fall pattern: obesity peaks at ages 50–59. The random forest captured this; logistic regression did not.
-- **Income:** obesity falls as income rises (46.1% below the poverty line against 35.1% at five times the poverty line or more).
+- **Age:** In the training sample, obesity prevalence was highest among adults aged 50–59 (48.3%). Age had the highest permutation importance in the random forest. The logistic regression used a single linear age term and estimated an odds ratio of 1.023 per decade.
+- **Income:** In the training sample, obesity prevalence was 46.1% among adults below the poverty line and 35.1% among those with a family income-to-poverty ratio of 5 or higher. In the logistic regression, the adjusted odds ratio was 0.992 per one-unit increase in the ratio.
   After accounting for education, however, income added little.
 
 **Tools:** Python, pandas, scikit-learn, matplotlib, Jupyter.
