@@ -11,9 +11,9 @@ and identifies which factors matter most.
   where 0.5 is chance and 1.0 is perfect.
 - **No clear winner:** cross-validation favoured logistic regression, while the test set favoured the random forest.
 - **Education and race/ethnicity** were consistently linked to obesity in both models.
-- **Age:** In the training sample, obesity prevalence was highest among adults aged 50–59 (48.3%). Age had the highest permutation importance in the random forest. The logistic regression used a single linear age term and estimated an odds ratio of 1.023 per decade.
-- **Income:** In the training sample, obesity prevalence was 46.1% among adults below the poverty line and 35.1% among those with a family income-to-poverty ratio of 5 or higher. In the logistic regression, the adjusted odds ratio was 0.992 per one-unit increase in the ratio.
-  After accounting for education, however, income added little.
+- **Age** has a rise-and-fall pattern: obesity peaks at ages 50–59. The random forest captured this; logistic regression did not.
+- **Income:** obesity falls as income rises (46.1% below the poverty line against 35.1% at five times the poverty line or more).
+  In logistic regression, however, income added little once education was included.
 
 **Tools:** Python, pandas, scikit-learn, matplotlib, Jupyter.
 
@@ -49,7 +49,8 @@ All code is in [`notebooks/obesity_ml.ipynb`](notebooks/obesity_ml.ipynb).
    - **Training set:** 80% (4,153 adults), used to fit the models.
    - **Test set:** 20% (1,039 adults), held back to measure performance on unseen data.
    - Both sets have the same obesity rate.
-4. **Baseline model:** logistic regression, with age and income standardized.
+4. **Baseline model:** logistic regression (the standard statistical version, with no penalty).
+   Reference groups: Male, Non-Hispanic White, and College graduate or above.
 5. **Machine learning model:** random forest, an average of 100 decision trees.
 6. **Evaluation:**
    - Accuracy, precision, recall, F1 and ROC AUC on the test set.
@@ -66,8 +67,8 @@ A fixed random seed (`random_state=42`) is used throughout, so results are repro
 
 | Model | Accuracy | Precision | Recall | F1 | ROC AUC (test) | ROC AUC (5-fold CV, mean ± SD) |
 |---|---|---|---|---|---|---|
-| Logistic regression | 0.565 | 0.434 | 0.177 | 0.252 | 0.564 | 0.609 ± 0.018 |
-| Random forest | 0.597 | 0.514 | 0.441 | 0.474 | 0.591 | 0.552 ± 0.023 |
+| Logistic regression | 0.564 | 0.433 | 0.179 | 0.254 | 0.564 | 0.609 ± 0.018 |
+| Random forest | 0.585 | 0.497 | 0.427 | 0.459 | 0.593 | 0.551 ± 0.025 |
 
 - **Accuracy:** share of all predictions that were correct.
 - **Precision:** share of "obese" predictions that were correct.
@@ -85,11 +86,11 @@ For reference, predicting "not obese" for everyone gives 58.7% accuracy. ROC AUC
 
 | Factor | Drop in ROC AUC |
 |---|---|
-| Age | 0.060 |
-| Education | 0.042 |
-| Race/ethnicity | 0.038 |
-| Income | 0.030 |
-| Sex | 0.023 |
+| Age | 0.056 |
+| Income | 0.038 |
+| Education | 0.035 |
+| Race/ethnicity | 0.034 |
+| Sex | 0.026 |
 
 ![Permutation importance](figures/rf_permutation_importance.png)
 
@@ -97,18 +98,18 @@ For reference, predicting "not obese" for everyone gives 58.7% accuracy. ROC AUC
 
 | Group | Odds ratio | Compared with |
 |---|---|---|
-| Some college / associate degree | 1.671 | College graduates |
-| High school / GED | 1.609 | College graduates |
-| 9th–11th grade | 1.551 | College graduates |
-| Less than 9th grade | 1.350 | College graduates |
-| Non-Hispanic Black | 1.441 | Non-Hispanic White |
-| Mexican American | 1.435 | Non-Hispanic White |
-| Other / Multiracial | 1.080 | Non-Hispanic White |
-| Other Hispanic | 0.940 | Non-Hispanic White |
-| Non-Hispanic Asian | 0.236 | Non-Hispanic White |
-| Female | 1.296 | Male |
-| Age (per 10 years) | 1.023 | — |
-| Income-to-poverty ratio (per 1 unit) | 0.992 | — |
+| Some college / associate degree | 1.685 | College graduates |
+| High school / GED | 1.624 | College graduates |
+| 9th–11th grade | 1.586 | College graduates |
+| Less than 9th grade | 1.384 | College graduates |
+| Non-Hispanic Black | 1.446 | Non-Hispanic White |
+| Mexican American | 1.429 | Non-Hispanic White |
+| Other / Multiracial | 1.081 | Non-Hispanic White |
+| Other Hispanic | 0.935 | Non-Hispanic White |
+| Non-Hispanic Asian | 0.222 | Non-Hispanic White |
+| Female | 1.300 | Male |
+| Age (per 10 years) | 1.022 | — |
+| Income-to-poverty ratio (per 1 unit) | 0.994 | — |
 
 ### Obesity rate by age and income (training set)
 
@@ -124,15 +125,15 @@ For reference, predicting "not obese" for everyone gives 58.7% accuracy. ROC AUC
 
 ### Interpretation
 
-- **Education:** adults without a college degree had 1.35–1.67 times the odds of obesity of college graduates.
+- **Education:** adults without a college degree had 1.38–1.69 times the odds of obesity of college graduates.
 - **Race/ethnicity:**
-  - Non-Hispanic Asian adults had about one quarter of the odds of Non-Hispanic White adults.
-  - Non-Hispanic Black and Mexican American adults had about 1.44 times the odds.
+  - Non-Hispanic Asian adults had about one fifth of the odds of Non-Hispanic White adults.
+  - Non-Hispanic Black and Mexican American adults had about 1.4 times the odds.
 - **Sex:** women had about 1.3 times the odds of men.
 - **Age:** age is the random forest's most important factor, but its effect is not linear.
   Logistic regression assumes a straight-line effect, so it shows almost no age effect.
 - **Income:**
-  - The random forest uses income, but its contribution is small.
+  - In the random forest, shuffling income lowers the score about as much as shuffling education or race/ethnicity.
   - In logistic regression, income shows almost no effect once education is included.
   - A likely explanation is the overlap between income and education. This was not tested directly.
 
